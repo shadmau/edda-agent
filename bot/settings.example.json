@@ -1,0 +1,104 @@
+{
+  "rpc": "https://rpc.mainnet.chain.robinhood.com",
+  "chain_id": 4663,
+  "hook": "0xedda504582bf2Ec41f6224971E02A781Da552880",
+  "pool_manager": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+  "quote_token": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+  "pairs": [
+    {
+      "name": "MSFT/USDG",
+      "token": "0xe93237C50D904957Cf27E7B1133b510C669c2e74",
+      "tick_spacing": 1,
+      "ui_multiplier": true,
+      "sources": [
+        {
+          "id": "hyperliquid",
+          "type": "hyperliquid",
+          "market": "xyz:MSFT",
+          "times_multiplier": true
+        },
+        {
+          "id": "lighter",
+          "type": "lighter",
+          "market_id": 14,
+          "times_multiplier": true
+        },
+        {
+          "id": "lighter_spot",
+          "type": "lighter",
+          "market_id": 2053
+        }
+      ]
+    }
+  ],
+  "margin_bp": 50,
+  "wide_margin_bp": 100,
+  "threshold_bp": 30,
+  "min_sources": 2,
+  "agree_bp": 30,
+  "beat": 0.8,
+  "poll_s": 2,
+  "sample_s": 5,
+  "source_max_age_s": 20,
+  "tx_timeout_s": 20,
+  "max_errors": 30,
+  "edge_index": 7500,
+  "fee_alarm": 80000,
+  "gas": {
+    "limit": 1000000,
+    "max_fee_gwei": 0.1,
+    "max_eth_per_day": 0.002
+  },
+  "state": "state",
+  "agent": {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "model": "gpt-6.1-terra",
+    "reasoning_effort": "none",
+    "max_completion_tokens": 400,
+    "key_env": "EDDA_LLM_KEY",
+    "price_per_m": [
+      1.0,
+      5.0
+    ],
+    "max_usd_per_day": 0.1,
+    "max_window_h": 24,
+    "ahead_days": 7
+  },
+  "feeds": {
+    "finnhub_key_env": "FINNHUB_KEY",
+    "sources": [
+      {
+        "id": "finnhub_news",
+        "type": "finnhub_news",
+        "name": "Finnhub news",
+        "symbol": "MSFT",
+        "every_s": 1800,
+        "page": "https://finnhub.io/docs/api/company-news"
+      },
+      {
+        "id": "finnhub_earnings",
+        "type": "finnhub_earnings",
+        "name": "Finnhub earnings calendar",
+        "symbol": "MSFT",
+        "every_s": 21600,
+        "page": "https://finnhub.io/docs/api/earnings-calendar"
+      },
+      {
+        "id": "lighter_status",
+        "type": "rss",
+        "name": "Lighter status",
+        "url": "https://status.lighter.xyz/feed.rss",
+        "every_s": 300,
+        "page": "https://status.lighter.xyz"
+      },
+      {
+        "id": "hyperliquid_status",
+        "type": "statuspage",
+        "name": "Hyperliquid status",
+        "url": "https://hyperliquid.statuspage.io/api/v2/summary.json",
+        "every_s": 300,
+        "page": "https://hyperliquid.statuspage.io"
+      }
+    ]
+  }
+}
