@@ -135,61 +135,6 @@
     </aside>
   </section>
 
-  <section class="plan" id="agent" aria-labelledby="plan-title">
-    <div class="wrap plan-in">
-      <div class="sec-head">
-        <h2 class="h2" id="plan-title">Agent plan</h2>
-        <p class="sec-sub">Windows where edda keeps quoting, only wider</p>
-        <div class="restarts">
-          <span>Restarts today</span>
-          <span class="pips" id="restart-pips" role="img" aria-label=""></span>
-          <span class="num" data-bind="restartCount"></span>
-        </div>
-      </div>
-      <div class="tl" id="timeline">
-        <div class="tl-axis" id="tl-axis"></div>
-        <div class="tl-track">
-          <span class="tl-past" data-bind="tlPast"></span>
-          <div id="tl-bars"></div>
-          <div id="tl-restarts"></div>
-        </div>
-        <div class="tl-now" data-bind="tlNow"><span class="tl-now-pill num" data-bind="tlNowLabel"></span></div>
-        <div class="tl-labels" id="tl-labels"></div>
-      </div>
-      <ol class="win-list" id="win-list" aria-label="Agent windows"></ol>
-    </div>
-  </section>
-
-  <div class="split wrap">
-    <section class="feed" aria-labelledby="feed-title">
-      <div class="feed-head">
-        <h2 class="h2" id="feed-title">Agent</h2>
-        <span class="activity" data-bind="activityWrap" hidden><span class="breathe" aria-hidden="true"></span><span data-bind="activity"></span></span>
-        <div class="src-chips" data-bind="agentSources" aria-label="Sources the agent reads" hidden></div>
-      </div>
-      <ol class="events" id="events" aria-label="Decisions, newest first"></ol>
-      <button type="button" class="more" data-bind="moreEvents" aria-expanded="false" hidden></button>
-    </section>
-
-    <section class="book" id="book" aria-labelledby="book-title">
-      <div class="pnl">
-        <h2 class="h2" id="book-title">P&amp;L today</h2>
-        <p class="pnl-value" data-bind="pnl">–</p>
-        <p class="pnl-note" data-bind="pnlNote"></p>
-      </div>
-      <div class="inv" data-bind="inv" hidden>
-        <div class="inv-head"><span data-bind="invTitle">Inventory</span><span class="num" data-bind="invValue"></span></div>
-        <div class="inv-bar" aria-hidden="true"><span class="inv-fill" data-bind="invFill"></span><span class="inv-target"></span></div>
-        <div class="inv-foot"><span data-bind="invDev"></span><span data-bind="cashRow" hidden>Cash <span class="num" data-bind="cash"></span></span></div>
-      </div>
-      <div class="fills">
-        <h3 class="h3">Latest fills</h3>
-        <ul class="fill-list" id="fills" aria-label="Latest fills"></ul>
-        <p class="muted" data-bind="fillsEmpty" hidden>No fills yet today.</p>
-      </div>
-    </section>
-  </div>
-
   <section class="settings" id="settings" aria-labelledby="settings-title">
     <div class="wrap settings-in">
       <div class="sec-head">
@@ -246,6 +191,61 @@
       </fieldset>
     </div>
   </section>
+
+  <section class="plan" id="agent" aria-labelledby="plan-title">
+    <div class="wrap plan-in">
+      <div class="sec-head">
+        <h2 class="h2" id="plan-title">Agent plan</h2>
+        <p class="sec-sub">Windows where edda keeps quoting, only wider</p>
+        <div class="restarts">
+          <span>Restarts today</span>
+          <span class="pips" id="restart-pips" role="img" aria-label=""></span>
+          <span class="num" data-bind="restartCount"></span>
+        </div>
+      </div>
+      <div class="tl" id="timeline">
+        <div class="tl-axis" id="tl-axis"></div>
+        <div class="tl-track">
+          <span class="tl-past" data-bind="tlPast"></span>
+          <div id="tl-bars"></div>
+          <div id="tl-restarts"></div>
+        </div>
+        <div class="tl-now" data-bind="tlNow"><span class="tl-now-pill num" data-bind="tlNowLabel"></span></div>
+        <div class="tl-labels" id="tl-labels"></div>
+      </div>
+      <ol class="win-list" id="win-list" aria-label="Agent windows"></ol>
+    </div>
+  </section>
+
+  <div class="split wrap">
+    <section class="feed" aria-labelledby="feed-title">
+      <div class="feed-head">
+        <h2 class="h2" id="feed-title">Agent</h2>
+        <span class="activity" data-bind="activityWrap" hidden><span class="breathe" aria-hidden="true"></span><span data-bind="activity"></span></span>
+        <div class="src-chips" data-bind="agentSources" aria-label="Sources the agent reads" hidden></div>
+      </div>
+      <ol class="events" id="events" aria-label="Decisions, newest first"></ol>
+      <button type="button" class="more" data-bind="moreEvents" aria-expanded="false" hidden></button>
+    </section>
+
+    <section class="book" id="book" aria-labelledby="book-title">
+      <div class="pnl">
+        <h2 class="h2" id="book-title">P&amp;L today</h2>
+        <p class="pnl-value" data-bind="pnl">–</p>
+        <p class="pnl-note" data-bind="pnlNote"></p>
+      </div>
+      <div class="inv" data-bind="inv" hidden>
+        <div class="inv-head"><span data-bind="invTitle">Inventory</span><span class="num" data-bind="invValue"></span></div>
+        <div class="inv-bar" aria-hidden="true"><span class="inv-fill" data-bind="invFill"></span><span class="inv-target"></span></div>
+        <div class="inv-foot"><span data-bind="invDev"></span><span data-bind="cashRow" hidden>Cash <span class="num" data-bind="cash"></span></span></div>
+      </div>
+      <div class="fills">
+        <h3 class="h3">Latest fills</h3>
+        <ul class="fill-list" id="fills" aria-label="Latest fills"></ul>
+        <p class="muted" data-bind="fillsEmpty" hidden>No fills yet today.</p>
+      </div>
+    </section>
+  </div>
 
   <section class="chainfoot" id="onchain" aria-labelledby="onchain-title">
     <div class="wrap chainfoot-in">

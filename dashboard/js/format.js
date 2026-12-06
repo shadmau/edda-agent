@@ -1,4 +1,4 @@
-// Number and time formatting. All times are shown in UTC.
+// Number and time formatting. Times are shown in the viewer's local time zone (ZONE), UTC only in tooltips.
 
 export const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
 
@@ -32,24 +32,28 @@ export function usd(n, { sign = false } = {}) {
 const two = (v) => String(v).padStart(2, '0');
 export function hms(ms) {
   const d = new Date(ms);
-  return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}`;
+  return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
 }
 export function hm(ms) {
   const d = new Date(ms);
-  return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+  return `${two(d.getHours())}:${two(d.getMinutes())}`;
 }
+/** The viewer's time zone, short: "GMT+1", "EST", "UTC". */
+export const ZONE = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(new Date())
+  .find((x) => x.type === 'timeZoneName')?.value || '';
+export const utcHms = (ms) => `${new Date(ms).toISOString().slice(11, 19)} UTC`;
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export function day(ms) {
   const d = new Date(ms);
-  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
 export const DAY_MS = 864e5;
 export function startOfDay(ms) {
   const d = new Date(ms);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
 /** "today", "tomorrow", "yesterday" or "Wed 9 Dec" */

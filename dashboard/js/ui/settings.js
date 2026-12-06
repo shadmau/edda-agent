@@ -174,7 +174,7 @@ export function createSettings(ctx) {
             const [title, whenEl, src] = node.children;
             const days = dayWord(w.from, now);
             text(title, w.pool ? w.title : `${w.title}, all pools`);
-            text(whenEl, `${days[0].toUpperCase()}${days.slice(1)} ${hm(w.from)} to ${hm(w.to)} UTC${w.reason ? `. ${w.reason}` : ''}`);
+            text(whenEl, `${days[0].toUpperCase()}${days.slice(1)} ${hm(w.from)} to ${hm(w.to)}${w.reason ? `. ${w.reason}` : ''}`);
             const sources = linkable(w.sources);
             show(src, sources.length > 0);
             src.replaceChildren(...(sources.length ? ['Based on'] : []), ...sources.map((s) => {
