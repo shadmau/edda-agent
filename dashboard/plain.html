@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>edda-agent</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; padding: 0 1rem; color: #1c1c1c; }
+  h1 { font-size: 1.3rem; margin: 0 0 .2rem; } h2 { font-size: 1rem; margin: 1.6rem 0 .4rem; }
+  table { border-collapse: collapse; width: 100%; } td, th { text-align: left; padding: .25rem .6rem .25rem 0; border-bottom: 1px solid #e4e4e4; vertical-align: top; }
+  th { font-weight: 600; white-space: nowrap; width: 12rem; }
+  code { font: 12px ui-monospace, monospace; word-break: break-all; }
+  .badge { display: inline-block; padding: .1rem .6rem; border-radius: 1rem; color: #fff; font-weight: 600; }
+  .on { background: #1a7f37; } .off { background: #b42318; } .warn { background: #9a6700; }
+  .dim { color: #6b6b6b; } .agent td { background: #f3f0ff; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<h1>edda-agent</h1>
+<div class="dim">A simple quoting bot on the edda hook. Plain page, the design follows.</div>
+
+<h2>State</h2>
+<table id="state"></table>
+<h2>Quotes</h2>
+<div class="scroll"><table id="pairs"></table></div>
+<h2>Wide windows</h2>
+<table id="windows"></table>
+<h2>Word 0</h2>
+<table id="word"></table>
+<h2>Transactions</h2>
+<table id="tx"></table>
+<h2>Events</h2>
+<div class="scroll"><table id="events"></table></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const num = (x, d = 2) => x == null ? "–" : Number(x).toFixed(d);
+const ago = t => t == null ? "–" : Math.max(0, Math.round(Date.now() / 1000 - t)) + " s ago";
+const clock = t => new Date(t * 1000).toISOString().slice(11, 19) + " UTC";
+const rows = (id, list) => $(id).innerHTML = list.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("");
+const bp = (px, fair) => px && fair ? ` <span class="dim">(${num((px / fair - 1) * 1e4, 1)} bp)</span>` : "";
+let config = {rpc: ""}, chainWord = null;
+
+async function get(path) { return (await fetch(path, {cache: "no-store"})).json(); }
+
+// The page's own look at the chain: word 0 of the updater, straight from a public RPC.
+async function readChain(s) {
+  if (!config.rpc) return;
+  try {
+    const data = "0x2c914d08" + s.updater.slice(2).toLowerCase().padStart(64, "0") + "0".repeat(64);
+    const r = await fetch(config.rpc, {method: "POST", headers: {"content-type": "application/json"},
+      body: JSON.stringify({jsonrpc: "2.0", id: 1, method: "eth_call", params: [{to: s.hook, data}, "latest"]})});
+    chainWord = (await r.json()).result;
+  } catch (e) { chainWord = null; }
+}
+
+function render(s, events) {
+  if (!s) { rows("state", [["Bot", "no status file yet"]]); return; }
+  const now = Date.now() / 1000, late = now - s.t > 10;
+  const quoting = s.state.name === "quoting";
+  rows("state", [
+    ["Bot", `<span class="badge ${quoting ? "on" : "off"}">${esc(s.state.name)}</span> ${esc(s.state.reason || "")} <span class="dim">since ${clock(s.state.since)}</span>`
+            + (late ? ` <span class="badge warn">status ${ago(s.t)}</span>` : "")
+            + (s.label ? ` <span class="badge warn">${esc(s.label)}</span>` : "")],
+    ["Margins", `normal ${num(s.margin_bp, 0)} bp, wide ${num(s.wide_margin_bp, 0)} bp, update threshold ${num(s.threshold_bp, 0)} bp, operator: ${esc(s.operator_mode)}`],
+    ["Hook", `<code>${esc(s.hook)}</code> on chain ${esc(s.chain_id)}`],
+    ["Updater", `<code>${esc(s.updater)}</code>`],
+  ]);
+  $("pairs").innerHTML = "<tr><th>Pair</th><th>Mode</th><th>Fair</th><th>Bid on chain</th><th>Ask on chain</th><th>Sources (per token)</th><th>Pool price</th><th>Fee sell / buy</th><th>Today</th></tr>"
+    + s.pairs.map(p => `<tr><td>${esc(p.name)}</td>
+      <td><span class="badge ${p.quote === "normal" ? "on" : p.quote === "wide" ? "warn" : "off"}">${esc(p.quote)}</span><br><span class="dim">${esc(p.mode_reason || "")}</span></td>
+      <td>${num(p.fair)}<br><span class="dim">× ${num(p.multiplier, 6)}</span></td>
+      <td>${num(p.bid)}${bp(p.bid, p.fair)}</td><td>${num(p.ask)}${bp(p.ask, p.fair)}</td>
+      <td>${p.sources.map(x => `${esc(x.id)} ${p.refs[x.id] == null ? '<span class="badge off">old</span>' : num(p.refs[x.id]) + bp(p.refs[x.id], p.fair)} <span class="dim">${num(x.age_s, 1)} s</span>`).join("<br>") || "–"}</td>
+      <td>${num(p.pool_price)}</td><td>${num(p.fee_sell / 1e4)} % / ${num(p.fee_buy / 1e4)} %</td>
+      <td>${num(p.book.qty, 4)} token<br>${num(p.book.cash)} cash<br>P&amp;L ${num(p.book.pnl)}</td></tr>`).join("");
+  const now0 = Date.now() / 1000;
+  $("windows").innerHTML = s.windows.length ? s.windows.slice().reverse().map(w => `<tr><td>${clock(w.from)} – ${clock(w.to)}</td>
+      <td>${esc(w.title)} <span class="dim">${esc(w.pair || "all pairs")}, by ${esc(w.by)}</span></td>
+      <td>${w.from <= now0 && now0 < w.to ? '<span class="badge warn">active</span>' : now0 < w.from ? "upcoming" : '<span class="dim">over</span>'}</td></tr>`).join("")
+    : '<tr><td class="dim">none</td></tr>';
+  const w = s.word, age = w ? now - w.written : null, stale = w && s.max_age_s != null && age > s.max_age_s;
+  rows("word", w ? [
+    ["Word", `<code>${esc(w.hex)}</code>`],
+    ["Written", `${ago(w.written)} <span class="badge ${stale || !s.max_age_s ? "off" : "on"}">${stale ? "stale" : "live"}</span> <span class="dim">stale after ${esc(s.max_age_s)} s</span>`],
+    ["Fields", s.pairs.map(p => `${esc(p.name)}: bits ${p.shift}–${p.shift + 23}, index ${p.index}, half spread ${num(p.half_bp, 1)} bp`).join("<br>")],
+    ["Read by this page", !config.rpc ? '<span class="dim">no RPC configured</span>' : chainWord == null ? '<span class="dim">RPC not reachable</span>'
+      : chainWord.toLowerCase() === w.hex ? "same word on chain" : `<span class="badge warn">differs</span> <code>${esc(chainWord)}</code>`],
+  ] : [["Word", "–"]]);
+  const t = s.last_tx, d = s.day;
+  rows("tx", [
+    ["Last", t ? `${esc(t.kind)} at ${clock(t.t)}, gas ${esc(t.gas_used ?? "–")}, fee ${t.fee_eth == null ? "–" : t.fee_eth.toFixed(9)} ETH<br><code>${esc(t.hash)}</code>` : "–"],
+    ["Today (UTC)", `${d.updates} updates, ${d.heartbeats} heartbeats, gas ${d.gas_used}, fee ${d.fee_eth.toFixed(9)} ETH`],
+  ]);
+  $("events").innerHTML = events.slice(-40).reverse().map(e => {
+    const {t, kind, ...rest} = e;
+    return `<tr class="${kind === "agent" ? "agent" : ""}"><td style="white-space:nowrap">${clock(t)}</td><td>${esc(kind)}</td>
+      <td>${esc(rest.title ? rest.title + (rest.detail ? " — " + rest.detail : "") : rest.text || rest.reason || Object.entries(rest).map(([k, v]) => k + "=" + (typeof v === "object" ? JSON.stringify(v) : v)).join(" "))}</td></tr>`; }).join("");
+}
+
+let n = 0;
+async function tick() {
+  try {
+    const [s, events] = await Promise.all([get("status.json"), get("events.json")]);
+    if (s && n++ % 3 === 0) await readChain(s);
+    render(s, events);
+  } catch (e) { rows("state", [["Bot", "page cannot reach its server"]]); }
+}
+get("config.json").then(c => config = c).catch(() => {}).finally(() => { tick(); setInterval(tick, 2000); });
+</script>
+</body>
+</html>
