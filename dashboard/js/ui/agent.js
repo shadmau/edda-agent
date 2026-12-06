@@ -35,6 +35,16 @@ export function createAgent(ctx) {
     expanded = !expanded;
     renderEvents(ctx.store.get());
   });
+  // "Agent" hides what the operator did, "All" shows it too
+  let showAll = false;
+  const filter = $('.feed-filter');
+  filter.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-filter]');
+    if (!btn) return;
+    showAll = btn.dataset.filter === 'all';
+    for (const x of filter.children) attr(x, 'aria-pressed', String(x === btn));
+    renderEvents(ctx.store.get());
+  });
   new ResizeObserver(() => layoutLabels()).observe(tl);
 
   const windowsOf = (state, start, end) =>
@@ -139,7 +149,10 @@ export function createAgent(ctx) {
   }
 
   function renderEvents(state) {
-    const all = state.events || [];
+    // new since the last render, hidden ones included, so switching the filter makes nothing glow
+    const fresh = new Set((state.events || []).filter((e) => !seen.has(e.id)).map((e) => e.id));
+    for (const id of fresh) seen.add(id);
+    const all = (state.events || []).filter((e) => showAll || e.who !== 'operator');
     const list = all.slice(0, expanded ? MAX_SHOWN : SHOWN);
     const now = ctx.store.now();
     keyed(events, list, (e) => e.id,
@@ -179,12 +192,9 @@ export function createAgent(ctx) {
           refs.replaceChildren(...items);
           show(refs, items.length > 0);
         }
-        if (!seen.has(e.id)) {
-          seen.add(e.id);
-          if (!firstEvents && !ctx.ui.reducedMotion) node.classList.add('is-new');
-        }
+        if (fresh.has(e.id) && !firstEvents && !ctx.ui.reducedMotion) node.classList.add('is-new');
       });
-    firstEvents = false;
+    if (state.events?.length) firstEvents = false;
     const more = Math.min(all.length, MAX_SHOWN) - SHOWN;
     show(b.moreEvents, more > 0);
     text(b.moreEvents, expanded ? 'Show fewer' : `Show ${more} earlier decision${more === 1 ? '' : 's'}`);

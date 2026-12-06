@@ -1,7 +1,7 @@
 // Polls the bot's files from the page server and turns them into dashboard messages:
 // snapshot first, then patches, ticks for chart samples, and write/event/fill for new log lines.
 // Actions go to the page server, only accepted on the operator port.
-import { hm } from '../format.js';
+import { day, hm } from '../format.js';
 
 const EVENT_KINDS = new Set(['agent', 'window', 'restart', 'restart_refused', 'stop', 'start', 'refused', 'mode', 'alarm', 'setting']);
 const SETTINGS = {
@@ -167,11 +167,13 @@ function feedEvent(e) {
   const base = { id: `e-${e.t}-${e.kind}`, t: ms(e.t), pool: e.pair ? symbolOf(e.pair) : null, who: who(e.by) };
   switch (e.kind) {
     case 'agent':
+      // a window decision also writes a 'window' line with times and sources: show that one; process starts are noise
+      if (e.action === 'window' || String(e.title).startsWith('Agent started')) return null;
       return { ...base, who: 'agent', kind: e.action === 'window' ? 'window' : e.action === 'restart wanted' ? 'restart' : 'info',
         title: e.title, detail: e.detail, reason: e.reason };
     case 'window':
       return { ...base, kind: 'window', title: `Wide window set: ${e.title}`, reason: e.title,
-        detail: `${hm(ms(e.from))}–${hm(ms(e.to))}. ${e.reason || ''}`.trim(),
+        detail: `${day(ms(e.from))}, ${hm(ms(e.from))}–${hm(ms(e.to))}. ${e.reason || ''}`.trim(),
         sources: (e.sources || []).filter((s) => s.url) };
     case 'restart':
       return { ...base, kind: 'restart', title: 'Bot restarted after the checks passed', detail: e.reason, reason: 'restart' };
@@ -208,6 +210,23 @@ export function createBotSource(cfg) {
   let lastGas = null;
   let lastStatusT = 0;
   let operatorPort = null;  // from config.json: may this page change settings
+  // a short trip to the wide spread and back is one entry ("MSFT quoted wide for 4 s"), across polls too
+  let openWiden = null;
+  const fold = (list) => {
+    const out = [];
+    for (const e of list) {
+      if (e.kind === 'resume' && openWiden?.pool === e.pool && e.t - openWiden.t <= 120_000) {
+        const merged = { ...openWiden, title: `${e.pool} quoted wide for ${Math.max(1, Math.round((e.t - openWiden.t) / 1000))} s` };
+        const i = out.indexOf(openWiden);
+        if (i >= 0) out[i] = merged; else out.push(merged);  // from an earlier poll: the same id replaces it
+        openWiden = null;
+        continue;
+      }
+      if (e.kind === 'widen' || e.kind === 'resume') openWiden = e.kind === 'widen' ? e : null;
+      out.push(e);
+    }
+    return out;
+  };
   let role = 'public';
   let send = null;
 
@@ -234,7 +253,7 @@ export function createBotSource(cfg) {
           const wins = windows(status, status.t);
           const writes = events.filter((e) => (e.kind === 'update' || e.kind === 'heartbeat') && e.hash).map(write);
           const fills = events.filter((e) => e.kind === 'fill').map(fill);
-          const feed = events.filter((e) => EVENT_KINDS.has(e.kind)).map(feedEvent).filter(Boolean);
+          const feed = fold(events.filter((e) => EVENT_KINDS.has(e.kind)).map(feedEvent).filter(Boolean));
           const newRestarts = events.filter((e) => e.kind === 'restart').map((e) => ms(e.t)).filter((t) => !restartTimes.includes(t));
           restartTimes.push(...newRestarts);
           const today = new Date(ms(status.t)).toISOString().slice(0, 10);

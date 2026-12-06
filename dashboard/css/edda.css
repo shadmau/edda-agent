@@ -113,8 +113,7 @@ a.ref[href]:hover::after, .ext[href]:hover::after { opacity: 1; }
 /* Header */
 .top-in { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; padding-block: 18px; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
-.brand-mark { width: 28px; height: 28px; fill: var(--teal); }
-.brand-name { font-size: 27px; font-weight: 700; letter-spacing: -0.035em; line-height: 1; }
+.brand-logo { display: block; width: auto; height: 32px; }
 .tagline { color: var(--ink-2); }
 .top-meta {
   margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
@@ -408,6 +407,7 @@ a.ref[href]:hover::after, .ext[href]:hover::after { opacity: 1; }
 .split { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); border-top: 1px solid var(--rule); }
 .feed { min-width: 0; padding: 26px 36px 30px 0; }
 .feed-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.feed-filter { margin-left: auto; }
 .activity { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--teal-ink); }
 .breathe { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); animation: breathe 2.4s ease-in-out infinite; }
 .src-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -659,7 +659,7 @@ a.ref[href]:hover::after, .ext[href]:hover::after { opacity: 1; }
   :root { --gutter: 16px; }
   body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   .top-in { gap: 10px 12px; padding-block: 12px 10px; }
-  .brand-name { font-size: 25px; }
+  .brand-logo { height: 29px; }
   .tagline { display: none; }
   .role { order: 2; margin-left: auto; }
   .role .seg-btn { min-height: 38px; padding: 0 14px; }

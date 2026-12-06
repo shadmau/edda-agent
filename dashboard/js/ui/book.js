@@ -1,7 +1,7 @@
 // P&L, inventory of the selected pool, latest fills with their transactions.
 import { $, attr, css, h, keyed, show, text } from './dom.js';
 import { setTxLink } from './links.js';
-import { hms, int, isNum, price, qty, usd } from '../format.js';
+import { hms, isNum, price, qty, usd } from '../format.js';
 
 const FILLS_SHOWN = 6;
 
@@ -32,7 +32,7 @@ export function createBook(ctx) {
           text(b.invDev, isNum(inv.target) && inv.target ? `${dev >= 0 ? '+' : '−'}${Math.abs(((inv.qty - inv.target) / inv.target) * 100).toFixed(1)}% from target` : '');
         }
         show(b.cashRow, Boolean(book.cash));
-        if (book.cash) text(b.cash, `${int(book.cash.amount)} ${book.cash.asset || ''}`.trim());
+        if (book.cash) text(b.cash, `${price(book.cash.amount)} ${book.cash.asset || ''}`.trim());
       }
 
       if (!prev || state.fills !== prev.fills || state.pools !== prev.pools) {

@@ -19,7 +19,9 @@ const compactFmt = new Intl.NumberFormat('en-US', { notation: 'compact', maximum
 /** 21.9B, 1.2M, 950 */
 export const compact = (n) => (isNum(n) ? compactFmt.format(n) : DASH);
 export const price = (n, decimals = 2) => (isNum(n) ? fixedFmt(decimals).format(n) : DASH);
-export const qty = (n) => (isNum(n) ? fixedFmt(1).format(n) : DASH);
+const smallFmt = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 });
+/** 1,250.5 and 12.0, but 0.0042 for small amounts (a stock token is worth hundreds of dollars) */
+export const qty = (n) => (isNum(n) ? (n && Math.abs(n) < 1 ? smallFmt : fixedFmt(1)).format(n) : DASH);
 export const bps = (n) => (isNum(n) ? `${Math.round(n)} bps` : DASH);
 
 /** -$327.60, +$1,284.60 with sign: true */

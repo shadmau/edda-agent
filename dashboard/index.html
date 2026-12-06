@@ -19,8 +19,7 @@
 <header class="top">
   <div class="wrap top-in">
     <a class="brand" href="./" aria-label="edda, start page">
-      <svg class="brand-mark" viewBox="0 0 26 26" aria-hidden="true"><path d="M1 15C5 5 10 5 13 12S21 19 25 8V13C21 24 16 22 13 16S5 10 1 20Z"/></svg>
-      <span class="brand-name">edda</span>
+      <img class="brand-logo" src="assets/edda-logo.svg" alt="" width="136" height="38">
     </a>
     <p class="tagline">Active quoting hook for Uniswap v4</p>
     <div class="top-meta">
@@ -222,6 +221,10 @@
       <div class="feed-head">
         <h2 class="h2" id="feed-title">Agent</h2>
         <span class="activity" data-bind="activityWrap" hidden><span class="breathe" aria-hidden="true"></span><span data-bind="activity"></span></span>
+        <div class="seg seg-sm feed-filter" role="group" aria-label="Show in the feed">
+          <button type="button" class="seg-btn" data-filter="agent" aria-pressed="true">Agent</button>
+          <button type="button" class="seg-btn" data-filter="all" aria-pressed="false" title="Also what the operator did">All</button>
+        </div>
         <div class="src-chips" data-bind="agentSources" aria-label="Sources the agent reads" hidden></div>
       </div>
       <ol class="events" id="events" aria-label="Decisions, newest first"></ol>
