@@ -1,7 +1,7 @@
 // Header: connection state, chain and block, clock, Public/Operator switch.
 import { attr, show, text } from './dom.js';
 import { setLink } from './links.js';
-import { hms, int } from '../format.js';
+import { hms, int, utcHms, ZONE } from '../format.js';
 
 export function createHeader(ctx) {
   const { b } = ctx;
@@ -55,7 +55,8 @@ export function createHeader(ctx) {
     },
 
     frame(now) {
-      text(b.clock, `${hms(now)} UTC`);
+      text(b.clock, `${hms(now)} ${ZONE}`);
+      b.clock.title = utcHms(now);
       const c = ctx.ui.connection;
       if (ctx.source.id === 'ws' && c.state === 'offline') {
         const wait = c.retryAt ? Math.max(0, Math.ceil((c.retryAt - Date.now()) / 1000)) : null;

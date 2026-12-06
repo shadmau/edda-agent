@@ -18,13 +18,25 @@ export const config = {
   gas: { perUpdate: 26914, withoutHookPerPool: Math.round(1201065 / 9) },
 
   /**
-   * The pool price of a hook pool is where its liquidity is parked, not a market price: the hook's fee makes
-   * the price a swap gets. So no line for it.
+   * Uniswap reference line (bot/uniswap.py): mid of buying and selling $100 via the Uniswap API.
+   * Not part of the fair price. null hides it.
    */
-  poolPriceLine: false,
+  uniswapLine: 'Uniswap',
 
   /** Pools whose liquidity is all in the quote token: they buy the stock, the ask is the hook's price only. */
   bidOnly: ['MSFT'],
+
+  /**
+   * Empty slots of the storage word, shown as "Not active". Price = Hyperliquid mid over one websocket while
+   * the tab is visible, tile repainted at most every minGapMs. One book request per stock on load.
+   */
+  inactivePools: {
+    symbols: ['NVDA', 'AAPL', 'TSLA', 'AMZN', 'GOOGL', 'META', 'AMD', 'NFLX'],
+    ws: 'wss://api.hyperliquid.xyz/ws',
+    info: 'https://api.hyperliquid.xyz/info',
+    dex: 'xyz',
+    minGapMs: 1000,
+  },
 
   /** Restarts the agent may ask for in a day (bot/checks.py). */
   restartLimit: 5,
@@ -47,6 +59,8 @@ export const config = {
     /** Market pages of the price feeds, keyed by feed id. {market} comes from pools.*.markets. */
     markets: {
       hyperliquid: 'https://app.hyperliquid.xyz/trade/{market}',
+      lighter: 'https://app.lighter.xyz/trade/MSFT',  // Lighter's MSFT page (the bot reads the Robinhood instance)
+      lighter_spot: 'https://app.lighter.xyz/trade/MSFT',
     },
   },
 

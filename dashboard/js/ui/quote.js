@@ -1,6 +1,6 @@
-// The selected pool: big quoted mid, bid, ask, spread, its Uniswap pool and the transaction
+// The selected pool: big fair price (live), bid, ask, spread, its Uniswap pool and the transaction
 // that set the quote, chart legend and range buttons.
-import { $, attr, h, keyed, replay, show, text } from './dom.js';
+import { $, attr, h, keyed, replay, show, text, tick } from './dom.js';
 import { poolStatus, setMark } from './status.js';
 import { setCopy, setLink, setTxLink } from './links.js';
 import { latestWrite } from './writes.js';
@@ -42,7 +42,7 @@ export function createQuote(ctx) {
       { key: 'band', label: 'edda bid and ask', cls: 'sw sw-band' },
       { key: 'fair', label: 'Fair price', cls: 'sw sw-fair' },
       ...feeds.map(([id, f]) => ({ key: `feed-${id}`, label: f.name || id, cls: 'sw', color: ctx.feedColor(id) })),
-      ...(ctx.cfg.poolPriceLine ? [{ key: 'uni', label: 'Uniswap pool', cls: 'sw sw-uni' }] : []),
+      ...(ctx.cfg.uniswapLine ? [{ key: 'uni', label: ctx.cfg.uniswapLine, cls: 'sw sw-uni' }] : []),
       { key: 'fill', label: 'Fill', cls: 'sw sw-fill' },
     ];
   }
@@ -82,8 +82,12 @@ export function createQuote(ctx) {
       text(b.statusText, st.label);
       text(b.statusNote, pool.note || '');
       show(b.statusNote, Boolean(pool.note));
-      text(b.mid, price(pool.mid, pool.decimals));
+      const live = pool.fair ?? pool.mid;
+      const liveDec = (pool.decimals ?? 2) + 1;  // one more decimal than the quote, so small moves show
+      text(b.mid, price(live, liveDec));
+      tick(b.mid, Number(price(live, liveDec).replace(/,/g, '')), !ctx.ui.reducedMotion);
       attr(b.mid, 'data-stale', quoted ? null : 'true');
+      attr(b.mid, 'title', 'Fair price, live from the price sources. Bid and ask change only when the bot writes a new quote.');
       text(b.bid, quoted ? price(pool.bid, pool.decimals) : 'Pulled');
       text(b.ask, quoted ? price(pool.ask, pool.decimals) : 'Pulled');
       const askOnly = quoted && Boolean(ctx.cfg.bidOnly?.includes(pool.symbol));
@@ -91,7 +95,7 @@ export function createQuote(ctx) {
       attr(b.askFig, 'title', askOnly ? `The hook's ask. This pool's liquidity is in ${pool.quote || 'USDG'}, so it buys ${pool.symbol} and holds none to sell at this price.` : null);
       text(b.spread, quoted ? bps(pool.spreadBps) : '–');
       attr(b.spread, 'data-tone', quoted ? st.tone : null);
-      document.title = `${pool.symbol} ${price(pool.mid, pool.decimals)} | edda`;
+      document.title = `${pool.symbol} ${price(live, liveDec)} | edda`;
     },
   };
 }

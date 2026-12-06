@@ -1,6 +1,6 @@
 // Live SVG price chart. Bid/ask is a band drawn as steps (quotes only change on a write),
 // colored by mode. Hover a step to see its transaction, click to open it.
-import { hm, hms, int, isNum, price, rangeWords, shortHash } from '../format.js';
+import { hm, hms, int, isNum, price, rangeWords, shortHash, ZONE } from '../format.js';
 import { h, show, text } from './dom.js';
 import { writeAt } from './writes.js';
 
@@ -186,7 +186,7 @@ export function createChart(ctx) {
       ['band', 'Bid / ask', 'sw sw-band'],
       ['fair', 'Fair price', 'sw sw-fair'],
       ...feeds.map(([id, f]) => [`feed:${id}`, f.name || id, 'sw', ctx.feedColor(id)]),
-      ...(ctx.cfg.poolPriceLine ? [['uni', 'Uniswap pool', 'sw sw-uni']] : []),
+      ...(ctx.cfg.uniswapLine ? [['uni', `${ctx.cfg.uniswapLine}, sell / buy $100`, 'sw sw-uni']] : []),
     ];
     tipVals = { time: h('time', { class: 'tip-time num' }) };
     const dl = h('dl', { class: 'tip-rows' });
@@ -205,11 +205,11 @@ export function createChart(ctx) {
   function showTip(p, x, state, dec, write) {
     const key = Object.keys(state.sources?.feeds || {}).join('|');
     if (key !== tipKey) { buildTip(state); tipKey = key; }
-    text(tipVals.time, `${hms(p.t)} UTC`);
+    text(tipVals.time, `${hms(p.t)} ${ZONE}`);
     text(tipVals.band, isNum(p.bid) && isNum(p.ask) ? `${price(p.bid, dec)} / ${price(p.ask, dec)}` : 'No quote');
     text(tipVals.fair, price(fairOf(p), dec));
     for (const id of Object.keys(state.sources?.feeds || {})) text(tipVals[`feed:${id}`], price(p.refs?.[id], dec));
-    if (tipVals.uni) text(tipVals.uni, price(p.uni, dec));
+    if (tipVals.uni) text(tipVals.uni, p.uniswap ? `${price(p.uniswap.sell, dec)} / ${price(p.uniswap.buy, dec)}` : '–');
     show(tipVals.txRow, Boolean(write));
     text(tipVals.tx, write ? shortHash(write.tx) : '');
     const canOpen = Boolean(write) && finePointer.matches && Boolean(ctx.links.tx(write.tx));
@@ -291,7 +291,7 @@ export function createChart(ctx) {
     if (!Number.isFinite(lo)) { lo = (pool.mid ?? 1) * 0.999; hi = (pool.mid ?? 1) * 1.001; }
     const mid = (lo + hi) / 2;
     const spanV = Math.max(hi - lo, Math.abs(mid) * 0.0012, 1e-9);
-    const padV = spanV * 0.16;
+    const padV = spanV * 0.5;  // band takes about half the height
     const target = [mid - spanV / 2 - padV, mid + spanV / 2 + padV];
     if (!yr || snap || ctx.ui.reducedMotion) yr = target;
     else yr = [yr[0] + (target[0] - yr[0]) * 0.14, yr[1] + (target[1] - yr[1]) * 0.14];
@@ -301,7 +301,7 @@ export function createChart(ctx) {
 
     // Grid and axes
     N.hGrid.begin(); N.yLab.begin();
-    const step = niceStep(yr[1] - yr[0], narrow ? 3 : 4);
+    const step = niceStep(yr[1] - yr[0], Math.max(3, Math.round(ph / 48)));  // a price label about every 48 px
     const yDec = Math.max(dec, Math.min(6, -Math.floor(Math.log10(step) + 1e-9)));
     for (let k = Math.ceil(yr[0] / step); k * step <= yr[1]; k++) {
       const y = Y(k * step);
@@ -378,7 +378,7 @@ export function createChart(ctx) {
       set(path, { d: linePath(pts, (p) => p.refs?.[id], X, Y) });
     }
     for (const [id, path] of refPaths) if (!feedIds.includes(id)) { path.remove(); refPaths.delete(id); }
-    set(pUni, { d: stepPath(pts, (p) => p.uni, X, Y) });
+    set(pUni, { d: linePath(pts, (p) => p.uni, X, Y) });
     set(pFair, { d: linePath(pts, fairOf, X, Y) });
 
     // Fills on the Uniswap pool
@@ -417,9 +417,9 @@ export function createChart(ctx) {
     }
     N.mLine.end(); N.mTitle.end(); N.mSub.end();
 
-    // Now marker with the current quote
+    // now marker at the live fair price
     const live = isNum(pool.bid) && isNum(pool.ask);
-    const v = live ? pool.mid : fairOf(lastPt) ?? pool.mid;
+    const v = isNum(pool.fair) ? pool.fair : live ? pool.mid : fairOf(lastPt) ?? pool.mid;
     const yNow = Math.min(y1, Math.max(y0, Y(v)));
     gNow.setAttribute('transform', `translate(${fx(pw)} ${fx(yNow)})`);
     gNow.classList.toggle('is-off', !live);

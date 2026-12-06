@@ -72,6 +72,15 @@ export function keyed(container, items, keyOf, create, update) {
 }
 
 /** Restarts a CSS animation by toggling a class. */
+/** Flashes a price green or red when it changed since the last call (trading-board style). */
+export function tick(el, value, motion = true) {
+  const before = Number(el.dataset.v);
+  el.dataset.v = value;
+  if (!motion || !Number.isFinite(before) || !Number.isFinite(value) || before === value) return;
+  el.dataset.dir = value > before ? 'up' : 'down';
+  replay(el, 'is-tick');
+}
+
 export function replay(el, cls) {
   if (!el) return;
   el.classList.remove(cls);
