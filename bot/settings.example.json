@@ -98,6 +98,15 @@
         "url": "https://hyperliquid.statuspage.io/api/v2/summary.json",
         "every_s": 300,
         "page": "https://hyperliquid.statuspage.io"
+      },
+      {
+        "id": "calendar",
+        "type": "calendar",
+        "name": "Event calendar",
+        "file": "bot/calendar.json",
+        "every_s": 3600,
+        "each": true,
+        "page": ""
       }
     ]
   }

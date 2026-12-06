@@ -1,8 +1,10 @@
 """Polls a few outside sources and writes new items as text files into the agent's message folder.
 
 Sources: Finnhub company news + earnings next 7 days (free key, 1 req/s, we only call a few times an hour),
-Lighter status RSS, Hyperliquid statuspage. Each source every every_s. Already seen items are skipped, on the
-first run only the last 3 days count. All new items of one poll go into one file -> one LLM call.
+Lighter status RSS, Hyperliquid statuspage, calendar file of scheduled events (once < ahead_days away).
+Each source every every_s. Already seen items are skipped, on the
+first run only the last 3 days count. All new items of one poll go into one file -> one LLM call
+(with `each`: one file per item, the agent sets one window per file).
 Last ok / error per source goes to feeds_status.json for the page.
 
 usage: FINNHUB_KEY=... python -m bot.feeds [settings.json]"""
@@ -77,7 +79,21 @@ def statuspage(src, key):
     return out
 
 
-KINDS = {"finnhub_news": finnhub_news, "finnhub_earnings": finnhub_earnings, "rss": rss, "statuspage": statuspage}
+def calendar(src, key):
+    now, out = time.time(), []
+    with open(src["file"]) as f:
+        events = json.load(f)
+    for x in events:
+        at, start, end = (datetime.fromisoformat(x[k].replace("Z", "+00:00")).timestamp() for k in ("at", "from", "to"))
+        if end > now and at < now + src.get("ahead_days", 7) * 86_400:
+            out.append({"id": x["id"], "t": at, "title": x["title"], "url": x["url"], "source": x["source"],
+                        "text": f"Scheduled. Pair: {x['pair'] or 'all pairs'}. Suggested wide window: {iso(start)} to {iso(end)}. "
+                                f"{x.get('note', '')}".strip()})
+    return out
+
+
+KINDS = {"finnhub_news": finnhub_news, "finnhub_earnings": finnhub_earnings, "rss": rss, "statuspage": statuspage,
+         "calendar": calendar}
 
 
 class Feeds:
@@ -97,12 +113,13 @@ class Feeds:
         new = [x for x in items if x["id"] not in mem["seen"] and (not mem["first"] or x["t"] > now - FIRST_LOOK_S)]
         mem["seen"] = (mem["seen"] + [x["id"] for x in items if x["id"] not in mem["seen"]])[-SEEN:]
         mem["first"] = False
-        if new:
-            new = sorted(new, key=lambda x: x["t"])[-MAX_ITEMS:]
-            body = "\n\n".join(f"{x['title']} ({iso(x['t'])})\n{x['text']}".strip() for x in new)
-            os.makedirs(self.news_dir, exist_ok=True)
-            with open(os.path.join(self.news_dir, f"{int(now)}-{src['id']}.txt"), "w") as f:
-                f.write(f"source: {src['name']}\nurl: {new[-1]['url'] or src.get('url', '')}\n\n{body}\n")
+        new = sorted(new, key=lambda x: x["t"])[-MAX_ITEMS:]
+        os.makedirs(self.news_dir, exist_ok=True)
+        for i, group in enumerate([[x] for x in new] if src.get("each") else [new] if new else []):
+            body = "\n\n".join(f"{x['title']} ({iso(x['t'])})\n{x['text']}".strip() for x in group)
+            name = f"{int(now)}-{src['id']}{f'-{i}' if src.get('each') else ''}.txt"
+            with open(os.path.join(self.news_dir, name), "w") as f:
+                f.write(f"source: {group[-1].get('source') or src['name']}\nurl: {group[-1]['url'] or src.get('url', '')}\n\n{body}\n")
         write_json(self.path, self.memory)
         return len(new)
 

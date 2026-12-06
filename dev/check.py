@@ -18,11 +18,12 @@ sys.path.insert(0, ROOT)
 import dev.fork as fork  # noqa: E402
 from bot import checks  # noqa: E402
 from bot.chain import Hook, Rpc, Sender, token_info  # noqa: E402
-from bot.control import add_window, command  # noqa: E402
+from bot.control import add_window, command, set_value  # noqa: E402
 from bot.files import read_json, write_json  # noqa: E402
 from bot.quote import DATA_BITS, Pair  # noqa: E402
 
 STATE, PORT, FORK_PORT, MAX_AGE = "state/check", 8795, 8556, 20
+OPERATOR_PORT = 8799
 failed = []
 
 
@@ -47,6 +48,17 @@ def http(path):
             return r.status, r.read()
     except urllib.error.HTTPError as e:
         return e.code, b""
+
+
+def post(port, body, header=True):
+    """An operator action as the page sends it."""
+    headers = {"content-type": "application/json", **({"x-edda": "1"} if header else {})}
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/act", json.dumps(body).encode(), headers)
+    try:
+        with urllib.request.urlopen(req, timeout=3) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
 
 
 def main():
@@ -106,7 +118,8 @@ def main():
     env = dict(os.environ, EDDA_KEY=fork.TEST_KEY)
     procs = [subprocess.Popen([sys.executable, "-m", "bot.updater", settings], env=env),
              subprocess.Popen([sys.executable, "-m", "bot.agent", settings]),
-             subprocess.Popen([sys.executable, "dashboard/serve.py", "--port", str(PORT), "--state", STATE])]
+             subprocess.Popen([sys.executable, "dashboard/serve.py", "--port", str(PORT), "--state", STATE,
+                               "--operator-port", str(OPERATOR_PORT)])]
     try:
         print("start")
         n0 = nonce()
@@ -193,9 +206,17 @@ def main():
         command(STATE, "start")
         check(wait(lambda: status()["state"].get("name") == "quoting" and live(), 10), "with a price again: quoting and live")
 
+        print("operator")
+        half = status()["pairs"][0]["half_bp"]
+        set_value(STATE, "margin_bp", s["margin_bp"] - 10, by="check")
+        check(wait(lambda: status()["pairs"][0]["half_bp"] < half, 10), "a tighter margin is on chain within seconds")
+        at_cap(s["margin_bp"] - 10, "tighter margin")
+
         print("stop")
         command(STATE, "stop")
         check(wait(lambda: status()["state"].get("name") == "stopped", 8), "stop command stops the bot")
+        check(wait(lambda: status()["pairs"][0]["quote"] == "pulled", 10), "the stop command pulls the quote in one write")
+        check(hook.fee(key, pair.token_is_0) == 100_000, "pulled: a sale into the pool pays the hook's fee cap")
         check(wait(lambda: not live(), MAX_AGE + 8), "the quote goes stale after maxAge")
         fee, stale_fee = hook.fee(key, pair.token_is_0), hook.params()["stale_fee"]
         check(fee == stale_fee, f"stale: the hook charges staleFee ({fee / 1e4:.0f} %)")
@@ -224,11 +245,17 @@ def main():
         check(all(http(p)[0] == 404 for p in ("/control.json", "/settings.json", "/../bot/settings.example.json", "/state/check/control.json",
                                               "/serve.py", "/js/../serve.py", "/js/../../bot/settings.example.json")),
               "server delivers nothing else")
+        action = {"name": "setSpread", "args": {"normalBps": 120}}
+        check(post(PORT, action) == 403 and post(OPERATOR_PORT, action, header=False) == 403,
+              "operator actions refused on the public port and without the page's header")
+        check(post(OPERATOR_PORT, action) == 200 and read_json(os.path.join(STATE, "control.json"))["margin_bp"] == 60
+              and events("setting"), "the operator port sets the spread (120 bps = 60 bp margin)")
+        check(post(OPERATOR_PORT, {"name": "setSpread", "args": {"normalBps": 20}}) == 400, "a spread outside the range is refused")
         if shutil.which("node"):  # run the page's own script once and look at what it rendered
             out = json.loads(subprocess.run(["node", "dev/render.js", f"http://127.0.0.1:{PORT}/plain.html"], capture_output=True, text=True).stdout or "{}")
             p = st["pairs"][0]
             check("stopped" in out.get("state", "") and "local fork" in out["state"] and f"{p['fair']:.2f}" in out.get("pairs", "")
-                  and st["word"]["hex"] in out.get("word", "") and "heartbeat" in out.get("events", ""),
+                  and st["word"]["hex"] in out.get("word", "") and "update" in out.get("events", ""),
                   "the page renders state, quote, word and events")
         day = st["day"]
         print(f"  {day['updates']} updates, {day['heartbeats']} heartbeats, gas {day['gas_used']}, "

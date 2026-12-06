@@ -39,8 +39,9 @@ Answer in JSON: {"summary": "one sentence what happened", "restart": true or fal
 NEWS_PROMPT = """You protect a market maker that quotes these pairs: {pairs}. The time now is {now} (UTC).
 Read the message (it may hold several items). If it announces a time when prices of one of these pairs may jump or a
 price source may fail
-(earnings, a trading halt, a venue's maintenance, a large index event), propose one window in which the bot should
-quote wide. Otherwise propose none.
+(earnings, a trading halt, a venue's maintenance, a large index event, a central bank decision, inflation data, a
+company event such as a shareholder meeting), propose one window in which the bot should quote wide. If the message
+suggests a window, use it unless it is clearly wrong. Otherwise propose none.
 Answer in JSON: {{"window": null}} or {{"window": {{"pair": "one of the pairs, or null for all", "from": "ISO time UTC",
 "to": "ISO time UTC", "title": "a few words", "reason": "one sentence"}}}}"""
 
