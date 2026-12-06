@@ -109,5 +109,10 @@
         "page": ""
       }
     ]
+  },
+  "uniswap": {
+    "api_key_env": "UNISWAP_API_KEY",
+    "usd": 100,
+    "every_s": 2
   }
 }

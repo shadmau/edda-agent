@@ -24,6 +24,9 @@ DATA_MASK = (1 << DATA_BITS) - 1
 SLOW_S = 15  # params, fees and pool price are read this often
 
 
+PULL_FIELDS = (MAX_HALF << 14 | 1, MAX_HALF << 14 | 0x3FFF)  # lowest possible bids, used for the operator pause
+
+
 class Stop(Exception):
     pass
 
@@ -303,7 +306,7 @@ class Bot:
         """Operator pause: one write that sets every bid as low as possible, so swaps pay the fee cap right away
         instead of after maxAge. Meant for bid-only pools (their ask is just the pool price)."""
         try:
-            fields = [min((MAX_HALF << 14 | 1, MAX_HALF << 14 | 0x3FFF), key=lambda f: m.pair.quote(f)[0]) for m in self.markets]
+            fields = [min(PULL_FIELDS, key=lambda f: m.pair.quote(f)[0]) for m in self.markets]
             data = build_word([m.pair for m in self.markets], fields)
             tx = self.sender.write_word(data)
         except Exception as e:
@@ -316,9 +319,10 @@ class Bot:
         """(bid, ask, mode) as the hook sees it now: no bid and ask while stale or before the first word."""
         if not hasattr(m, "pair") or self.seen is None:
             return None, None, "off"
-        if self.seen & DATA_MASK == self.pulled:
+        f = field_of(self.seen, m.pair.shift)
+        if self.seen & DATA_MASK == self.pulled or f in PULL_FIELDS:  # also after a restart, when self.pulled is gone
             return None, None, "pulled"
-        bid, ask = (float(x) for x in m.pair.quote(field_of(self.seen, m.pair.shift)))
+        bid, ask = (float(x) for x in m.pair.quote(f))
         if self.max_age is None or now - (self.seen >> DATA_BITS) > self.max_age:
             return None, None, "stale"
         return bid, ask, m.mode if self.state == "quoting" else "stopped"
@@ -328,10 +332,12 @@ class Bot:
         if now - self.sample_t < self.s["sample_s"]:
             return
         self.sample_t = now
+        uni = read_json(os.path.join(self.dir, "uniswap.json")) or {}  # bot/uniswap.py, for the chart only
+        uni = uni.get("pairs", {}) if now - uni.get("t", 0) < 30 else {}
         for m in self.markets:
             bid, ask, mode = self.quote_now(m, now)
             append_line(os.path.join(self.dir, "series.jsonl"), {"t": round(now, 1), "pair": m.name, "bid": bid, "ask": ask,
-                        "fair": m.fair, "refs": m.refs, "uni": m.pool_price, "mode": mode})
+                        "fair": m.fair, "refs": m.refs, "uniswap": uni.get(m.name), "mode": mode})
 
     def status(self, now):
         pairs = []

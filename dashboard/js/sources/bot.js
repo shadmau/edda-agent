@@ -138,7 +138,10 @@ function fromStatus(status, cfg, lastGas) {
 }
 
 function point(x) {
+  const u = x.uniswap;
   return {
+    uniswap: u || undefined,
+    uni: u ? (u.buy + u.sell) / 2 : undefined,
     t: ms(x.t),
     bid: x.bid,
     ask: x.ask,

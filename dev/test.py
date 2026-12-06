@@ -295,6 +295,13 @@ assert len(files) == 2 and texts[0].startswith("source: Microsoft\nurl: https://
 assert texts[1].startswith("source: Federal Reserve\nurl: https://fed.example\n") and "all pairs" in texts[1]
 print("feeds: calendar events within 7 days, one message each with their own source; past and far events left out")
 
+import bot.uniswap as U  # noqa: E402
+USDG, TOK = "0xusd", "0xtok"
+U.quote = lambda key, chain, t_in, t_out, amount: (amount * 10**12 // 450 if t_in == USDG else amount * 449 // 10**12)
+got = U.prices("k", 4663, USDG, 6, [("MSFT/USDG", TOK, 18)], 100)["MSFT/USDG"]
+assert abs(got["buy"] - 450) < 1e-3 and abs(got["sell"] - 449) < 1e-3, got
+print("uniswap: buy and sell price per token from two quotes of 100 $")
+
 # the agent takes source and link from such a file into its window
 ANSWERS["upgrade"] = {"window": {"pair": None, "from": iso(now + 3600), "to": iso(now + 5400), "title": "Lighter upgrade", "reason": "x"}}
 ag.on_message("x.txt", "source: Lighter status\nurl: https://status.example/b\n\nNetwork upgrade on Sunday")
