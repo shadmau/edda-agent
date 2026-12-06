@@ -280,6 +280,21 @@ F.fetch = lambda url: json.dumps([{"id": 7, "datetime": now - 60, "headline": "M
 assert fs.look(news, now) == 1 and fs.look(news, now + 1) == 0
 print("feeds: old history skipped on the first look, only new items later, one file per look with source and link")
 
+cal = os.path.join(tempfile.mkdtemp(), "calendar.json")
+at = lambda h: datetime.fromtimestamp(time.time() + h * 3600, timezone.utc).isoformat()  # noqa: E731
+json.dump([{"id": "fomc", "title": "FOMC", "pair": None, "at": at(48), "from": at(47.75), "to": at(49.5), "source": "Federal Reserve", "url": "https://fed.example"},
+           {"id": "agm", "title": "AGM", "pair": "MSFT/USDG", "at": at(24), "from": at(23.75), "to": at(25), "source": "Microsoft", "url": "https://ms.example"},
+           {"id": "later", "title": "Later", "pair": None, "at": at(24 * 9), "from": at(24 * 9), "to": at(24 * 9 + 1), "source": "X", "url": "https://x.example"},
+           {"id": "over", "title": "Over", "pair": None, "at": at(-3), "from": at(-3), "to": at(-2), "source": "X", "url": "https://x.example"}], open(cal, "w"))
+F.fetch = lambda url: b""
+fc = F.Feeds({"state": tempfile.mkdtemp(), "feeds": {"sources": [{"id": "cal", "type": "calendar", "name": "Event calendar", "file": cal, "every_s": 3600, "each": True}]}})
+assert fc.look(fc.sources[0], now) == 2 and fc.look(fc.sources[0], now + 1) == 0
+files = sorted(os.listdir(fc.news_dir))
+texts = [open(os.path.join(fc.news_dir, n)).read() for n in files]
+assert len(files) == 2 and texts[0].startswith("source: Microsoft\nurl: https://ms.example\n") and "Suggested wide window" in texts[0]
+assert texts[1].startswith("source: Federal Reserve\nurl: https://fed.example\n") and "all pairs" in texts[1]
+print("feeds: calendar events within 7 days, one message each with their own source; past and far events left out")
+
 # the agent takes source and link from such a file into its window
 ANSWERS["upgrade"] = {"window": {"pair": None, "from": iso(now + 3600), "to": iso(now + 5400), "title": "Lighter upgrade", "reason": "x"}}
 ag.on_message("x.txt", "source: Lighter status\nurl: https://status.example/b\n\nNetwork upgrade on Sunday")
