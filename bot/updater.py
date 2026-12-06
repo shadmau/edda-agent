@@ -17,7 +17,7 @@ from fractions import Fraction
 
 from .chain import Hook, Rpc, Sender, swaps, token_info
 from .files import add_event, append_line, read_json, write_json
-from .quote import DATA_BITS, Pair, build_word, field_of
+from .quote import DATA_BITS, MAX_HALF, Pair, build_word, field_of
 from .sources import SOURCES
 
 DATA_MASK = (1 << DATA_BITS) - 1
@@ -61,6 +61,7 @@ class Bot:
         self.pending = None  # data bits of a write not yet seen on chain
         self.errors, self.last_error, self.last_tx, self.slow_t, self.alarm = 0, None, None, 0, False
         self.chain_t = None  # time of the newest block, read while stopped so a restart can wait for the chain
+        self.control, self.pulled = {}, None  # last read control.json; word of the last pause pull
         self.day, self.sample_t, self.fill_block = {}, 0, None
 
     def event(self, kind, **fields):
@@ -200,7 +201,15 @@ class Bot:
         self.event("start", by=by)
 
     def margin(self, m):
-        return Fraction(str(self.s["wide_margin_bp" if m.mode == "wide" else "margin_bp"])) / 10_000
+        return Fraction(str(self.setting("wide_margin_bp" if m.mode == "wide" else "margin_bp"))) / 10_000
+
+    def setting(self, key):
+        """Operator value from control.json if set, else from settings."""
+        return self.control.get(key, self.s[key])
+
+    def threshold(self, m):
+        """Max fair move (bp) before a new write. At most half the margin so a tight bid never reaches fair."""
+        return min(self.s["threshold_bp"], float(self.margin(m)) * 5_000)
 
     def check(self):
         """Rules that stop the bot."""
@@ -241,7 +250,7 @@ class Bot:
         day["fee_eth"] += receipt.get("fee_eth", 0)
         self.last_tx = {"hash": sent["hash"], "kind": sent["kind"], "t": word >> DATA_BITS, "block": receipt.get("block"),
                         "gas_used": receipt.get("gas_used"), "fee_eth": receipt.get("fee_eth")}
-        self.event(sent["kind"], word=hex(data), block_t=self.last_tx["t"],
+        self.event(sent["kind"], word=hex(data), block_t=self.last_tx["t"], **({"pulled": True} if sent.get("pulled") else {}),
                    **{k: v for k, v in self.last_tx.items() if k not in ("kind", "t")})
 
     def write(self, now):
@@ -249,7 +258,7 @@ class Bot:
         if self.pending is not None:
             return
         moved = any(m.quoted is None or m.quoted[1] != self.margin(m)
-                    or abs(m.fair / m.quoted[0] - 1) * 1e4 > self.s["threshold_bp"] for m in self.markets)
+                    or abs(m.fair / m.quoted[0] - 1) * 1e4 > self.threshold(m) for m in self.markets)
         if not moved and now - (self.seen >> DATA_BITS) < self.s["beat"] * self.max_age:
             return
         if moved:
@@ -284,13 +293,31 @@ class Bot:
         return self.day
 
     def stop(self, reason, now):
-        self.event("stop" if self.state == "quoting" else "refused", reason=reason)
+        quoting = self.state == "quoting"
+        self.event("stop" if quoting else "refused", reason=reason)
         self.state, self.reason, self.since, self.stop_t, self.pending = "stopped", reason, now, now, None
+        if quoting and reason == "stop command":
+            self.pull(now)
+
+    def pull(self, now):
+        """Operator pause: one write that sets every bid as low as possible, so swaps pay the fee cap right away
+        instead of after maxAge. Meant for bid-only pools (their ask is just the pool price)."""
+        try:
+            fields = [min((MAX_HALF << 14 | 1, MAX_HALF << 14 | 0x3FFF), key=lambda f: m.pair.quote(f)[0]) for m in self.markets]
+            data = build_word([m.pair for m in self.markets], fields)
+            tx = self.sender.write_word(data)
+        except Exception as e:
+            self.event("error", text=f"quote not pulled: {type(e).__name__}: {e}"[:200])
+            return
+        self.sent[data] = {"hash": tx, "kind": "update", "t": now, "fields": fields, "quoted": [None] * len(fields), "pulled": True}
+        self.pending = self.pulled = data
 
     def quote_now(self, m, now):
         """(bid, ask, mode) as the hook sees it now: no bid and ask while stale or before the first word."""
         if not hasattr(m, "pair") or self.seen is None:
             return None, None, "off"
+        if self.seen & DATA_MASK == self.pulled:
+            return None, None, "pulled"
         bid, ask = (float(x) for x in m.pair.quote(field_of(self.seen, m.pair.shift)))
         if self.max_age is None or now - (self.seen >> DATA_BITS) > self.max_age:
             return None, None, "stale"
@@ -326,7 +353,8 @@ class Bot:
                 "pool_manager": self.hook.pool_manager, "updater": self.me, "quote_token": self.s["quote_token"],
                 "state": {"name": self.state, "reason": self.reason, "since": round(self.since, 1)},
                 "operator_mode": self.control.get("mode", "normal"), "windows": self.control.get("windows", []),
-                "margin_bp": self.s["margin_bp"], "wide_margin_bp": self.s["wide_margin_bp"], "threshold_bp": self.s["threshold_bp"],
+                "margin_bp": self.setting("margin_bp"), "wide_margin_bp": self.setting("wide_margin_bp"), "threshold_bp": self.s["threshold_bp"],
+                "restart_limit": self.control.get("restart_limit", 5),
                 "max_age_s": self.max_age, "stale_fee": self.stale_fee, "chain_block_t": self.chain_t,
                 "word": None if self.seen is None else {"index": 0, "hex": f"0x{self.seen:064x}", "written": self.seen >> DATA_BITS},
                 "pairs": pairs, "last_tx": self.last_tx, "day": self.today()}
