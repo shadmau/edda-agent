@@ -1,6 +1,7 @@
 // Polls the bot's files from the page server and turns them into dashboard messages:
 // snapshot first, then patches, ticks for chart samples, and write/event/fill for new log lines.
 // Actions go to the page server, only accepted on the operator port.
+import { hm } from '../format.js';
 
 const EVENT_KINDS = new Set(['agent', 'window', 'restart', 'restart_refused', 'stop', 'start', 'refused', 'mode', 'alarm', 'setting']);
 const SETTINGS = {
@@ -155,16 +156,19 @@ function fill(e) {
   return { id: `${e.tx}-${e.block}-${e.qty}`, t: ms(e.t), pool: symbolOf(e.pair), side: e.side, qty: e.qty, price: e.price, tx: e.tx };
 }
 
+/** 'agent', 'operator' (page or CLI) or undefined (the bot itself). */
+const who = (by) => (by === 'agent' ? 'agent' : by === 'operator' || by === 'user' ? 'operator' : undefined);
+
 /** One log line as an agent feed entry, or null. */
 function feedEvent(e) {
-  const base = { id: `e-${e.t}-${e.kind}`, t: ms(e.t), pool: e.pair ? symbolOf(e.pair) : null };
+  const base = { id: `e-${e.t}-${e.kind}`, t: ms(e.t), pool: e.pair ? symbolOf(e.pair) : null, who: who(e.by) };
   switch (e.kind) {
     case 'agent':
-      return { ...base, kind: e.action === 'window' ? 'window' : e.action === 'restart wanted' ? 'restart' : 'info',
+      return { ...base, who: 'agent', kind: e.action === 'window' ? 'window' : e.action === 'restart wanted' ? 'restart' : 'info',
         title: e.title, detail: e.detail, reason: e.reason };
     case 'window':
       return { ...base, kind: 'window', title: `Wide window set: ${e.title}`, reason: e.title,
-        detail: `${new Date(ms(e.from)).toISOString().slice(11, 16)}–${new Date(ms(e.to)).toISOString().slice(11, 16)} UTC, by ${e.by}. ${e.reason || ''}`.trim(),
+        detail: `${hm(ms(e.from))}–${hm(ms(e.to))}. ${e.reason || ''}`.trim(),
         sources: (e.sources || []).filter((s) => s.url) };
     case 'restart':
       return { ...base, kind: 'restart', title: 'Bot restarted after the checks passed', detail: e.reason, reason: 'restart' };
@@ -172,10 +176,10 @@ function feedEvent(e) {
       return { ...base, kind: 'info', title: 'Restart refused', detail: e.why };
     case 'stop':
       return e.reason === 'stop command'
-        ? { ...base, kind: 'operator', title: 'Operator paused quoting', detail: 'The quote is pulled in one write', reason: 'stopped' }
+        ? { ...base, who: 'operator', kind: 'operator', title: 'Operator paused quoting', detail: 'The quote is pulled in one write', reason: 'stopped' }
         : { ...base, kind: 'pull', title: 'Bot stopped, quotes expire', detail: e.reason, reason: e.reason };
     case 'start':
-      return { ...base, kind: 'resume', title: 'Quoting started', detail: e.by ? `by ${e.by}` : undefined };
+      return { ...base, kind: 'resume', title: 'Quoting started' };
     case 'refused':
       return { ...base, kind: 'info', title: 'Start refused', detail: e.reason };
     case 'mode':
@@ -185,7 +189,7 @@ function feedEvent(e) {
     case 'alarm':
       return { ...base, kind: 'info', title: 'Alarm', detail: e.text };
     case 'setting':
-      return { ...base, kind: 'operator', title: SETTINGS[e.key]?.(e.value) || `${e.key} set to ${e.value}`, detail: `by ${e.by}` };
+      return { ...base, who: who(e.by) || 'operator', kind: 'operator', title: SETTINGS[e.key]?.(e.value) || `${e.key} set to ${e.value}` };
     default:
       return null;
   }

@@ -2,11 +2,12 @@
 import { $, attr, css, h, keyed, show, text } from './dom.js';
 import { EVENT_MARK, mark, setMark, WINDOW_STATE } from './status.js';
 import { linkable, setLink, setTxLink } from './links.js';
-import { DAY_MS, day, dayWord, hm, startOfDay } from '../format.js';
+import { DAY_MS, day, dayWord, hm, startOfDay, ZONE } from '../format.js';
 
 const SHOWN = 6;
 const MAX_SHOWN = 30;
-const HOURS = [6, 12, 18, 30, 36, 42];
+const DAYS_SHOWN = 7;  // the agent plans up to 7 days ahead (agent.ahead_days)
+const HOURS = Array.from({ length: DAYS_SHOWN }, (_, d) => d * 24 + 12);
 
 /** A window title that links to the first thing the agent read for it. */
 function setTitleLink(a, w) {
@@ -76,14 +77,13 @@ export function createAgent(ctx) {
     const now = ctx.store.now();
     planAt = now;
     const start = startOfDay(now);
-    const end = start + 2 * DAY_MS;
+    const end = start + DAYS_SHOWN * DAY_MS;
     const pct = (t) => (((t - start) / (end - start)) * 100).toFixed(3);
 
     if (start !== axisDay) {
       axisDay = start;
       axis.replaceChildren(
-        h('span', { class: 'tl-day', style: 'left:0%', text: day(start) }),
-        h('span', { class: 'tl-day', style: 'left:50%', text: day(start + DAY_MS) }),
+        ...Array.from({ length: DAYS_SHOWN }, (_, d) => h('span', { class: 'tl-day', style: `left:${((d / DAYS_SHOWN) * 100).toFixed(3)}%`, text: day(start + d * DAY_MS) })),
         ...HOURS.map((hr) => h('span', { class: 'tl-hour num', 'data-h': String(hr % 24), style: `left:${pct(start + hr * 36e5)}%`, text: `${String(hr % 24).padStart(2, '0')}:00` })),
       );
     }
@@ -98,13 +98,13 @@ export function createAgent(ctx) {
       css(node, 'left', `${pct(a)}%`);
       css(node, 'width', `${Math.max(0.4, pct(z) - pct(a)).toFixed(3)}%`);
       attr(node, 'data-state', w.state);
-      attr(node, 'title', `${w.title}, ${hm(w.from)} to ${hm(w.to)} UTC, ${WINDOW_STATE[w.state] || w.state}`);
+      attr(node, 'title', `${w.title}, ${hm(w.from)} to ${hm(w.to)} ${ZONE}, ${WINDOW_STATE[w.state] || w.state}`);
     });
 
     const rs = (state.agent?.restarts || []).filter((t) => t >= start && t < end);
     keyed(restarts, rs, (t) => t, () => h('span', { class: 'tl-restart' }), (node, t) => {
       css(node, 'left', `${pct(t)}%`);
-      attr(node, 'title', `Bot restarted at ${hm(t)} UTC`);
+      attr(node, 'title', `Bot restarted at ${hm(t)} ${ZONE}`);
     });
 
     keyed(labels, wins, (w) => w.id, () => h('div', { class: 'tl-label' }, [h('b', {}, [h('a')]), h('span')]), (node, w) => {
@@ -125,7 +125,7 @@ export function createAgent(ctx) {
         setTitleLink(title.firstChild, w);
         text(st, WINDOW_STATE[w.state] || w.state);
         const days = dayWord(w.from, now);
-        text(whenEl, `${days[0].toUpperCase()}${days.slice(1)} ${hm(w.from)} to ${hm(w.to)} UTC${w.reason ? `. ${w.reason}` : ''}`);
+        text(whenEl, `${days[0].toUpperCase()}${days.slice(1)} ${hm(w.from)} to ${hm(w.to)}${w.reason ? `. ${w.reason}` : ''}`);
       });
 
     const limit = Math.max(0, Math.min(12, state.settings?.restartLimit ?? 0));
@@ -146,11 +146,17 @@ export function createAgent(ctx) {
       () => h('li', { class: 'ev' }, [
         h('time', { class: 'ev-time num' }),
         h('span', { class: 'ev-rail', 'aria-hidden': 'true' }, [mark(EVENT_MARK.info)]),
-        h('div', { class: 'ev-body' }, [h('strong', { class: 'ev-title' }), h('span', { class: 'ev-detail' }), h('span', { class: 'ev-refs' })]),
+        h('div', { class: 'ev-body' }, [
+          h('div', { class: 'ev-head' }, [h('strong', { class: 'ev-title' }), h('span', { class: 'ev-who' })]),
+          h('span', { class: 'ev-detail' }), h('span', { class: 'ev-refs' })]),
       ]),
       (node, e) => {
         const [time, rail, body] = node.children;
-        const [title, detail, refs] = body.children;
+        const [head, detail, refs] = body.children;
+        const [title, whoEl] = head.children;
+        text(whoEl, e.who === 'agent' ? 'Agent' : e.who === 'operator' ? 'Operator' : '');
+        attr(whoEl, 'data-who', e.who || null);
+        show(whoEl, Boolean(e.who));
         const days = dayWord(e.t, now);
         text(time, days === 'today' ? hm(e.t) : `${days === 'yesterday' ? 'Yest.' : days} ${hm(e.t)}`);
         attr(time, 'datetime', new Date(e.t).toISOString());
@@ -198,7 +204,7 @@ export function createAgent(ctx) {
         (node, x) => {
           text(node.lastChild, x.name);
           for (const [k, v] of [['href', x.url], ['target', x.url ? '_blank' : null], ['rel', x.url ? 'noopener' : null]]) attr(node, k, v);
-          attr(node, 'title', `${x.ok ? 'Read' : 'Not read'}${x.checked ? `, last read ${hm(x.checked)} UTC` : ''}`);
+          attr(node, 'title', `${x.ok ? 'Read' : 'Not read'}${x.checked ? `, last read ${hm(x.checked)} ${ZONE}` : ''}`);
           attr(node, 'data-ok', x.ok ? 'true' : null);
         });
     },
