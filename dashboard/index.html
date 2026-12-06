@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>edda</title>
+<meta name="description" content="Live dashboard of edda, a Uniswap v4 hook that quotes tokenized stocks on Robinhood Chain from a single storage slot.">
+<meta name="theme-color" content="#F5F6FA">
+<link rel="icon" type="image/svg+xml" href="assets/edda-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..700&amp;family=Geist+Mono:wght@400..600&amp;display=swap">
+<link rel="stylesheet" href="css/edda.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#market">Skip to the market</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="./" aria-label="edda, start page">
+      <svg class="brand-mark" viewBox="0 0 26 26" aria-hidden="true"><path d="M1 15C5 5 10 5 13 12S21 19 25 8V13C21 24 16 22 13 16S5 10 1 20Z"/></svg>
+      <span class="brand-name">edda</span>
+    </a>
+    <p class="tagline">Active quoting hook for Uniswap v4</p>
+    <div class="top-meta">
+      <span class="chip" data-bind="sourceChip" data-state="connecting">Connecting</span>
+      <span class="num" data-bind="chain">Robinhood Chain</span>
+      <a class="num top-block" data-bind="block" hidden></a>
+      <time class="num" data-bind="clock"></time>
+    </div>
+    <div class="seg role" role="group" aria-label="View">
+      <button type="button" class="seg-btn" data-role="public" aria-pressed="true">Public</button>
+      <button type="button" class="seg-btn" data-role="operator" aria-pressed="false">Operator</button>
+    </div>
+  </div>
+</header>
+
+<div class="conn" data-bind="conn" hidden>
+  <div class="wrap conn-in">
+    <span data-bind="connText"></span>
+    <button type="button" class="link-btn" data-bind="connRetry" hidden>Retry now</button>
+  </div>
+</div>
+
+<nav class="pools" aria-label="Pools">
+  <div class="wrap pools-in"><div class="pools-track" id="pool-list"></div></div>
+</nav>
+
+<main>
+  <section class="market wrap" id="market" aria-labelledby="pair">
+    <div class="quote">
+      <div class="quote-head">
+        <div class="quote-main">
+          <div class="quote-id">
+            <h1 class="pair" id="pair" data-bind="pair">Loading</h1>
+            <span class="quote-name" data-bind="poolName"></span>
+            <span class="pill" data-bind="statusPill" hidden><span class="mark" aria-hidden="true"></span><span data-bind="statusText"></span></span>
+            <span class="quote-note" data-bind="statusNote" hidden></span>
+          </div>
+          <p class="quote-mid" data-bind="mid">–</p>
+        </div>
+        <dl class="figs">
+          <div class="fig"><dt>Bid</dt><dd class="num" data-bind="bid">–</dd></div>
+          <div class="fig" data-bind="askFig"><dt>Ask<span class="fig-note" data-bind="askNote" hidden> · no inventory</span></dt><dd class="num" data-bind="ask">–</dd></div>
+          <div class="fig"><dt>Spread</dt><dd class="num" data-bind="spread">–</dd></div>
+        </dl>
+      </div>
+      <dl class="onchain">
+        <div class="oc">
+          <dt>Uniswap v4 pool</dt>
+          <dd><a class="ref num" data-bind="poolLink">–</a><button type="button" class="copy" data-bind="poolCopy" data-copy-what="pool ID" aria-label="Copy the pool ID" title="Copy the pool ID" hidden></button></dd>
+        </div>
+        <div class="oc">
+          <dt>Quote transaction</dt>
+          <dd><a class="ref num" data-bind="quoteTx">–</a><span class="oc-note" data-bind="quoteTxNote"></span></dd>
+        </div>
+      </dl>
+      <div class="chart-tools">
+        <ul class="legend" id="legend" aria-label="Chart legend"></ul>
+        <div class="seg seg-sm range" id="range" role="group" aria-label="Chart range"></div>
+      </div>
+      <figure class="chart" id="chart">
+        <svg class="chart-svg" aria-hidden="true"></svg>
+        <figcaption class="sr-only" data-bind="chartLabel"></figcaption>
+        <div class="chart-tip" hidden></div>
+        <p class="chart-empty" hidden>Waiting for prices</p>
+      </figure>
+    </div>
+
+    <aside class="side" aria-label="Health">
+      <section class="panel hb" aria-labelledby="hb-title">
+        <h2 class="h2" id="hb-title">Heartbeat</h2>
+        <div class="hb-row">
+          <div class="hb-ring" data-bind="hbRing" data-tone="grey">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <circle class="hb-ticks" cx="100" cy="100" r="95" transform="rotate(-90 100 100)"/>
+              <circle class="hb-track" cx="100" cy="100" r="82"/>
+              <circle class="hb-arc" cx="100" cy="100" r="82" transform="rotate(-90 100 100)"/>
+            </svg>
+            <span class="hb-ping" aria-hidden="true"></span>
+            <p class="hb-center">
+              <span class="hb-age"><span data-bind="hbAge">–</span><small data-bind="hbUnit" hidden> s</small></span>
+              <span class="hb-cap" data-bind="hbCap">since last write</span>
+            </p>
+          </div>
+          <ul class="hb-counts" id="status-counts" aria-label="Pools by status"></ul>
+        </div>
+        <p class="hb-note" data-bind="hbNote"></p>
+        <div class="writes">
+          <h3 class="h3">Quote transactions</h3>
+          <ol class="write-list" id="write-list" aria-label="Latest quote transactions, newest first"></ol>
+          <p class="muted" data-bind="writesEmpty" hidden>No quote transactions yet.</p>
+        </div>
+      </section>
+
+      <section class="panel gas" aria-labelledby="gas-title">
+        <h2 class="h2" id="gas-title">Gas per quote update</h2>
+        <div class="bar-row">
+          <div class="bar-lbl"><span>edda, one slot write</span><span class="num" data-bind="gasEdda">–</span></div>
+          <div class="bar"><span class="bar-fill bar-edda" data-bind="gasEddaBar"></span></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-lbl"><span data-bind="gasBaseLabel">Moving liquidity</span><span class="num" data-bind="gasBase">–</span></div>
+          <div class="bar"><span class="bar-fill bar-base"></span></div>
+        </div>
+        <p class="gas-big" data-bind="gasLess"></p>
+        <p class="gas-note">Saved today <span class="num" data-bind="gasSaved">–</span> gas over <span class="num" data-bind="gasUpdates">–</span> updates</p>
+      </section>
+
+      <section class="panel feeds" aria-labelledby="feeds-title">
+        <h2 class="h2" id="feeds-title">Price sources</h2>
+        <ul class="feed-list" id="feed-list"></ul>
+      </section>
+    </aside>
+  </section>
+
+  <section class="plan" id="agent" aria-labelledby="plan-title">
+    <div class="wrap plan-in">
+      <div class="sec-head">
+        <h2 class="h2" id="plan-title">Agent plan</h2>
+        <p class="sec-sub">Windows where edda keeps quoting, only wider</p>
+        <div class="restarts">
+          <span>Restarts today</span>
+          <span class="pips" id="restart-pips" role="img" aria-label=""></span>
+          <span class="num" data-bind="restartCount"></span>
+        </div>
+      </div>
+      <div class="tl" id="timeline">
+        <div class="tl-axis" id="tl-axis"></div>
+        <div class="tl-track">
+          <span class="tl-past" data-bind="tlPast"></span>
+          <div id="tl-bars"></div>
+          <div id="tl-restarts"></div>
+        </div>
+        <div class="tl-now" data-bind="tlNow"><span class="tl-now-pill num" data-bind="tlNowLabel"></span></div>
+        <div class="tl-labels" id="tl-labels"></div>
+      </div>
+      <ol class="win-list" id="win-list" aria-label="Agent windows"></ol>
+    </div>
+  </section>
+
+  <div class="split wrap">
+    <section class="feed" aria-labelledby="feed-title">
+      <div class="feed-head">
+        <h2 class="h2" id="feed-title">Agent</h2>
+        <span class="activity" data-bind="activityWrap" hidden><span class="breathe" aria-hidden="true"></span><span data-bind="activity"></span></span>
+        <div class="src-chips" data-bind="agentSources" aria-label="Sources the agent reads" hidden></div>
+      </div>
+      <ol class="events" id="events" aria-label="Decisions, newest first"></ol>
+      <button type="button" class="more" data-bind="moreEvents" aria-expanded="false" hidden></button>
+    </section>
+
+    <section class="book" id="book" aria-labelledby="book-title">
+      <div class="pnl">
+        <h2 class="h2" id="book-title">P&amp;L today</h2>
+        <p class="pnl-value" data-bind="pnl">–</p>
+        <p class="pnl-note" data-bind="pnlNote"></p>
+      </div>
+      <div class="inv" data-bind="inv" hidden>
+        <div class="inv-head"><span data-bind="invTitle">Inventory</span><span class="num" data-bind="invValue"></span></div>
+        <div class="inv-bar" aria-hidden="true"><span class="inv-fill" data-bind="invFill"></span><span class="inv-target"></span></div>
+        <div class="inv-foot"><span data-bind="invDev"></span><span data-bind="cashRow" hidden>Cash <span class="num" data-bind="cash"></span></span></div>
+      </div>
+      <div class="fills">
+        <h3 class="h3">Latest fills</h3>
+        <ul class="fill-list" id="fills" aria-label="Latest fills"></ul>
+        <p class="muted" data-bind="fillsEmpty" hidden>No fills yet today.</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="settings" id="settings" aria-labelledby="settings-title">
+    <div class="wrap settings-in">
+      <div class="sec-head">
+        <h2 class="h2" id="settings-title">Operator settings</h2>
+        <p class="lock-note" data-bind="lockNote">
+          <svg class="lock" viewBox="0 0 14 16" aria-hidden="true"><rect x="1.5" y="7" width="11" height="8" rx="2"/><path data-bind="lockShackle" d="M4 7V4.5a3 3 0 0 1 6 0V7"/></svg>
+          <span data-bind="lockText">Read-only in the public view. Switch to Operator to change them.</span>
+        </p>
+      </div>
+      <fieldset class="controls" id="controls" disabled>
+        <legend class="sr-only">Quoting controls</legend>
+        <div class="controls-grid">
+          <div class="card ctl">
+            <div class="ctl-head"><label for="ctl-normal">Normal spread</label><output class="num ctl-value" for="ctl-normal" data-bind="outNormal"></output></div>
+            <input class="slider" id="ctl-normal" type="range" step="1" data-tone="teal">
+            <p class="ctl-hint">Quote width outside agent windows</p>
+          </div>
+          <div class="card ctl">
+            <div class="ctl-head"><label for="ctl-wide">Wide spread</label><output class="num ctl-value" for="ctl-wide" data-bind="outWide"></output></div>
+            <input class="slider" id="ctl-wide" type="range" step="1" data-tone="amber">
+            <p class="ctl-hint">Used inside agent windows</p>
+          </div>
+          <div class="card ctl" id="limit-card">
+            <span class="ctl-label" id="limit-label">Restart limit per day</span>
+            <div class="stepper" role="group" aria-labelledby="limit-label">
+              <button type="button" class="step-btn" id="limit-dec" aria-label="Lower the restart limit">−</button>
+              <output class="num step-val" data-bind="limitVal" aria-live="polite"></output>
+              <button type="button" class="step-btn" id="limit-inc" aria-label="Raise the restart limit">+</button>
+            </div>
+            <p class="ctl-hint">How often the agent may restart the bot</p>
+          </div>
+          <div class="card ctl approvals">
+            <span class="ctl-label">Waiting for approval</span>
+            <ul class="appr-list" id="approvals-list"></ul>
+            <p class="muted" data-bind="apprEmpty" hidden>Nothing is waiting for approval.</p>
+          </div>
+          <div class="card ctl pause">
+            <div class="pause-row">
+              <div class="pause-text">
+                <span class="pause-title" id="pause-label" data-bind="pauseLabel">Pause quoting</span>
+                <span class="ctl-hint" data-bind="pauseHint">Pulls all quotes in one write</span>
+              </div>
+              <button type="button" class="switch" id="pause-switch" role="switch" aria-checked="false" aria-labelledby="pause-label"></button>
+            </div>
+            <div class="pause-confirm" data-bind="pauseConfirm" hidden>
+              <p>Pull every quote now? Swaps pay the stale fee until you resume.</p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-danger" id="pause-yes">Pull quotes</button>
+                <button type="button" class="btn btn-ghost" id="pause-no">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+    </div>
+  </section>
+
+  <section class="chainfoot" id="onchain" aria-labelledby="onchain-title">
+    <div class="wrap chainfoot-in">
+      <div class="sec-head">
+        <h2 class="h2" id="onchain-title">On-chain</h2>
+        <p class="sec-sub" data-bind="footSub">Contracts and pools on Robinhood Chain</p>
+      </div>
+      <div class="chainfoot-grid">
+        <dl class="addr-list" id="contract-list" aria-label="Contracts"></dl>
+        <div class="pid">
+          <h3 class="h3">Uniswap v4 pools</h3>
+          <ul class="pid-list" id="pool-id-list"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar" aria-label="Sections">
+  <a class="tab" href="#market" aria-current="true">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16l5-6 4 4 5-7 4 5"/><path d="M3 20.5h18"/></svg>Market
+  </a>
+  <a class="tab" href="#agent">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5v3M20.5 12h-3"/></svg>Agent
+  </a>
+  <a class="tab" href="#book">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3.5" width="15" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Book
+  </a>
+  <a class="tab" href="#settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>Settings<span class="badge" data-bind="tabBadge" hidden></span>
+  </a>
+</nav>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+</body>
+</html>
